@@ -1,0 +1,40 @@
+name: Build Dylib
+
+on:
+  push:
+    branches: [ main, master ] # 推送到主分支自动打包
+  workflow_dispatch:           # 也支持网页手动点击运行
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Theos 与签名工具
+        run: |
+          brew install ldid xz
+          git clone --recursive https://github.com/theos/theos.git $HOME/theos
+          echo "THEOS=$HOME/theos" >> $GITHUB_ENV
+
+      - name: 下载 iOS SDK
+        run: |
+          mkdir -p $HOME/theos/sdks
+          curl -L -o sdk.tar.xz https://github.com/theos/sdks/releases/latest/download/iPhoneOS16.5.sdk.tar.xz
+          tar -xf sdk.tar.xz -C $HOME/theos/sdks
+          rm sdk.tar.xz
+
+      - name: 编译并提取 dylib
+        run: |
+          make FINALPACKAGE=1
+          mkdir -p output
+          find .theos/obj -maxdepth 2 -name "*.dylib" -exec cp {} output/ \;
+          ls -la output/
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: WeChatTweak-dylib
+          path: output/*.dylib
