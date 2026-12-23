@@ -5,6 +5,9 @@ on:
     branches: [ main, master ] # 推送到主分支自动打包
   workflow_dispatch:           # 也支持网页手动点击运行
 
+permissions:
+  contents: write              # 允许自动创建发行版 (Releases)
+
 jobs:
   build:
     runs-on: macos-latest
@@ -38,3 +41,18 @@ jobs:
         with:
           name: WeChatTweak-dylib
           path: output/*.dylib
+
+      - name: 发布到发行版 (Releases)
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -n "$(ls -A output/*.dylib 2>/dev/null)" ]; then
+            gh release create "build-${{ github.run_number }}" output/*.dylib \
+              --target "${{ github.sha }}" \
+              --title "Build #${{ github.run_number }}" \
+              --notes "自动编译生成的 dylib 产物"
+          else
+            echo "output 目录中没有找到 .dylib 文件"
+            exit 1
+          fi
